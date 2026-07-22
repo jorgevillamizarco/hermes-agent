@@ -3,6 +3,7 @@
 from types import SimpleNamespace
 from unittest.mock import patch
 
+from agent.prompt_builder import KANBAN_GUIDANCE, KANBAN_ORCHESTRATOR_GUIDANCE
 from agent.system_prompt import build_system_prompt_parts
 
 
@@ -14,7 +15,7 @@ def _make_agent(**overrides):
         _task_completion_guidance=False,
         _tool_use_enforcement=False,
         _environment_probe=False,
-        _kanban_worker_guidance="",
+        _kanban_guidance=None,
         _memory_store=None,
         _memory_manager=None,
         model="",
@@ -102,6 +103,28 @@ class TestCodingContextBlock:
         monkeypatch.setenv("TERMINAL_CWD", str(tmp_path))
         agent = _make_agent(valid_tool_names=[], platform="cli")
         assert "coding agent" not in _stable_prompt(agent)
+
+
+class TestKanbanGuidance:
+    def test_worker_guidance_requires_task_environment(self, monkeypatch):
+        monkeypatch.delenv("HERMES_KANBAN_TASK", raising=False)
+        stable = _stable_prompt(_make_agent(valid_tool_names=["kanban_show"]))
+        assert "Kanban task execution protocol" not in stable
+
+    def test_orchestrator_never_receives_worker_guidance(self, monkeypatch):
+        monkeypatch.delenv("HERMES_KANBAN_TASK", raising=False)
+        stable = _stable_prompt(
+            _make_agent(valid_tool_names=["kanban_show", "kanban_list"])
+        )
+        assert KANBAN_ORCHESTRATOR_GUIDANCE in stable
+        assert KANBAN_GUIDANCE not in stable
+        assert "assigned ONE task" not in stable
+
+    def test_worker_receives_worker_guidance(self, monkeypatch):
+        monkeypatch.setenv("HERMES_KANBAN_TASK", "t_worker")
+        stable = _stable_prompt(_make_agent(valid_tool_names=["kanban_show"]))
+        assert KANBAN_GUIDANCE in stable
+        assert KANBAN_ORCHESTRATOR_GUIDANCE not in stable
 
 
 class TestTelegramRichMessagesHint:

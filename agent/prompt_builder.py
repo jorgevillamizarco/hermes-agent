@@ -295,6 +295,17 @@ KANBAN_GUIDANCE = (
     "cross-agent handoffs that outlive one API loop."
 )
 
+KANBAN_ORCHESTRATOR_GUIDANCE = (
+    "# Kanban orchestration protocol\n"
+    "You are an interactive Kanban orchestrator, not a dispatcher-spawned task "
+    "worker. You do not have an assigned task or task workspace unless the user "
+    "provides a task id. Do not inspect, create, route, unblock, or mutate board "
+    "state on greetings or unrelated requests. Use `kanban_list` only when the "
+    "user asks about board work, and call `kanban_show(task_id=...)` only with an "
+    "explicit task id. Keep implementation work in the appropriate worker task; "
+    "your role is coordination when the user requests it."
+)
+
 TOOL_USE_ENFORCEMENT_GUIDANCE = (
     "# Tool-use enforcement\n"
     "You MUST use your tools to take action — do not describe what you would do "

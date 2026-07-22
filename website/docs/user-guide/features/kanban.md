@@ -19,6 +19,35 @@ The board has two front doors, both backed by the same `~/.hermes/kanban.db`:
 
 Both surfaces route through the same `kanban_db` layer, so reads see a consistent view and writes can't drift. The rest of this page shows CLI examples because they're easy to copy-paste, but every CLI verb has a tool-call equivalent the model uses.
 
+### Role boundaries and normal-session isolation
+
+Kanban has three distinct runtime roles:
+
+| Runtime | Activation | Prompt/tool behavior |
+|---|---|---|
+| Normal interactive session | No `HERMES_KANBAN_TASK` and no explicit `kanban` toolset | No `kanban_*` tools and no Kanban lifecycle guidance. A greeting or unrelated request must not inspect the board. |
+| Dispatcher worker | `HERMES_KANBAN_TASK` is set by the dispatcher | Gets task-scoped lifecycle tools and the worker protocol. `kanban_show()` may omit `task_id` because it uses the trusted environment task. Board-routing tools remain hidden. |
+| Explicit orchestrator profile | The profile explicitly enables the `kanban` toolset | Gets the broader routing surface and orchestration guidance, but is not treated as an assigned worker. It must not call `kanban_show()` without an explicit task id or inspect the board on greetings/unrelated requests. |
+
+The worker protocol is selected from the trusted `HERMES_KANBAN_TASK` runtime
+context, not merely from the presence of `kanban_show` in the schema. This
+matters because explicit orchestrators also have `kanban_show`, but do not
+necessarily have a task or workspace assigned to them.
+
+Mapping-style toolset configuration honors boolean values:
+
+```yaml
+toolsets:
+  kanban: false   # disabled; normal sessions have zero kanban_* tools
+```
+
+Use `kanban: true` only for a deliberately configured orchestrator profile;
+do not enable it globally in the general-purpose default profile. Dispatcher
+workers do not need the global opt-in because `HERMES_KANBAN_TASK` enables
+their task-scoped tools automatically. External controllers that use the
+versioned `hermes kanban` CLI contract, such as the Hermes Dev Engine, are
+independent of the interactive model toolset.
+
 This is the shape that covers the workloads `delegate_task` can't:
 
 - **Research triage** — parallel researchers + analyst + writer, human-in-the-loop.
@@ -347,7 +376,10 @@ Three reasons:
 
 **Zero schema footprint on normal sessions.** A regular `hermes chat` session has zero `kanban_*` tools in its schema unless the active profile explicitly enables the `kanban` toolset for orchestrator work. Dispatcher-spawned task workers get task-scoped tools because `HERMES_KANBAN_TASK` is set; orchestrator profiles get the broader routing surface through config. No tool bloat for users who never touch kanban.
 
-The auto-injected kanban guidance teaches the model which tool to call when and in what order.
+Role-specific auto-injected guidance teaches workers and orchestrators which
+tools to call when and in what order; worker guidance is never injected into a
+normal session or an explicit orchestrator merely because `kanban_show` is
+available.
 
 ### Recommended handoff evidence
 
